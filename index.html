@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sales">
+<meta name="theme-color" content="#0f0c29">
+<title>Live Sales Tracker</title>
+<style>
+  :root {
+    --bg: #0f0c29;
+    --card: rgba(255,255,255,0.06);
+    --border: rgba(255,255,255,0.12);
+    --text: #f5f3ff;
+    --muted: #a5a0c8;
+    --accent: #a855f7;
+    --accent2: #ec4899;
+    --good: #34d399;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; min-height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background: radial-gradient(circle at top, #302b63 0%, var(--bg) 60%) fixed;
+  }
+  body { padding: env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0); }
+  header {
+    padding: 22px 18px 14px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  h1 { font-size: 1.4rem; margin: 0; background: linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .iconbtn {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    border-radius: 12px; padding: 8px 12px; font-size: 0.85rem; cursor: pointer;
+  }
+  main { padding: 0 14px 90px; max-width: 720px; margin: 0 auto; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 18px; padding: 16px; margin-bottom: 14px;
+    backdrop-filter: blur(10px);
+  }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat small { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: .06em; }
+  .stat .val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+  .progress { height: 12px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .progress > div { height: 100%; background: linear-gradient(90deg,var(--accent),var(--accent2)); border-radius: 99px; transition: width .6s; }
+  .muted { color: var(--muted); font-size: 0.85rem; }
+  .chart { display: flex; align-items: flex-end; gap: 3px; height: 130px; margin-top: 12px; }
+  .bar { flex: 1; background: rgba(168,85,247,0.35); border-radius: 4px 4px 0 0; min-height: 2px; position: relative; }
+  .bar.best { background: linear-gradient(180deg,var(--accent2),var(--accent)); box-shadow: 0 0 12px rgba(236,72,153,0.6); }
+  .chart-labels { display: flex; gap: 3px; margin-top: 6px; font-size: 0.6rem; color: var(--muted); }
+  .chart-labels span { flex: 1; text-align: center; }
+  form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  label { display: block; font-size: 0.75rem; color: var(--muted); margin: 10px 0 4px; }
+  input, textarea, select {
+    width: 100%; padding: 11px 12px; border-radius: 12px;
+    border: 1px solid var(--border); background: rgba(0,0,0,0.25);
+    color: var(--text); font-size: 1rem; font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 60px; }
+  .toggle { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .toggle input { width: auto; transform: scale(1.3); }
+  .btn {
+    width: 100%; margin-top: 14px; padding: 14px; border: none; border-radius: 14px;
+    background: linear-gradient(90deg,var(--accent),var(--accent2)); color: #fff;
+    font-weight: 700; font-size: 1rem; cursor: pointer;
+  }
+  .filters { display: flex; gap: 8px; margin: 6px 0 12px; }
+  .filters button {
+    flex: 1; padding: 9px; border-radius: 12px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); cursor: pointer; font-size: 0.85rem;
+  }
+  .filters button.on { background: rgba(168,85,247,0.25); color: var(--text); border-color: var(--accent); }
+  .sale {
+    border-left: 4px solid var(--warn); padding: 12px 14px; margin-bottom: 10px;
+    background: var(--card); border-radius: 14px; border-top: 1px solid var(--border);
+    border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  }
+  .sale.done { border-left-color: var(--good); }
+  .sale-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .sale-name { font-weight: 700; }
+  .amount { font-weight: 700; color: var(--good); white-space: nowrap; }
+  .badge { font-size: 0.7rem; padding: 3px 8px; border-radius: 99px; background: rgba(251,191,36,0.15); color: var(--warn); }
+  .badge.done { background: rgba(52,211,153,0.15); color: var(--good); }
+  .sale-meta { font-size: 0.8rem; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+  .sale-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .sale-actions button {
+    flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.04); color: var(--text); font-size: 0.8rem; cursor: pointer;
+  }
+  .sale-actions .del { color: #f87171; }
+  .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+  .tabs {
+    position: fixed; bottom: 0; left: 0; right: 0; display: flex;
+    background: rgba(15,12,41,0.92); backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom,0);
+  }
+  .tabs button {
+    flex: 1; padding: 14px 0; background: none; border: none; color: var(--muted);
+    font-size: 0.85rem; cursor: pointer;
+  }
+  .tabs button.on { color: var(--text); }
+  .view { display: none; }
+  .view.on { display: block; }
+  .search { margin-bottom: 10px; }
+  .top-best { font-size: 1.05rem; font-weight: 700; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Live Sales</h1>
+  <button class="iconbtn" id="settingsBtn">Settings</button>
+</header>
+
+<main>
+
+  <!-- DASHBOARD -->
+  <section class="view on" id="view-dash">
+    <div class="card">
+      <div class="grid">
+        <div class="stat"><small>This month</small><div class="val" id="monthTotal">-</div></div>
+        <div class="stat"><small>All time</small><div class="val" id="allTotal">-</div></div>
+        <div class="stat"><small>Sales this month</small><div class="val" id="monthCount">-</div></div>
+        <div class="stat"><small>Waiting delivery</small><div class="val" id="pendingCount">-</div></div>
+      </div>
+      <div class="muted" style="margin-top:14px" id="goalText">-</div>
+      <div class="progress"><div id="goalBar" style="width:0%"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="stat"><small>Best time to sell</small></div>
+      <div class="top-best" id="bestTime">Make a few sales to see this</div>
+      <div class="muted" id="bestTimeSub"></div>
+      <div class="chart" id="chart"></div>
+      <div class="chart-labels" id="chartLabels"></div>
+    </div>
+  </section>
+
+  <!-- ADD SALE -->
+  <section class="view" id="view-add">
+    <div class="card">
+      <form id="saleForm">
+        <div class="row">
+          <div><label>Date</label><input type="date" id="fDate" required></div>
+          <div><label>Time</label><input type="time" id="fTime" required></div>
+        </div>
+        <label>Client name</label>
+        <input type="text" id="fName" placeholder="e.g. Aunty Grace" required>
+        <label>Contact (phone / WhatsApp)</label>
+        <input type="tel" id="fContact" placeholder="Phone number">
+        <label>Destination / delivery address</label>
+        <input type="text" id="fDest" placeholder="Where it needs to go">
+        <div class="row">
+          <div><label>Amount</label><input type="number" step="0.01" min="0" id="fAmount" placeholder="0.00" required></div>
+          <div class="toggle" style="align-self:end;padding-bottom:12px">
+            <input type="checkbox" id="fDelivered"><span>Delivered</span>
+          </div>
+        </div>
+        <label>Items sold</label>
+        <textarea id="fItems" placeholder="e.g. 2x Blue dress, 1x Handbag"></textarea>
+        <label>What I forgot / extras</label>
+        <textarea id="fForgot" placeholder="Anything you forgot to add, notes, extras..."></textarea>
+        <button class="btn" type="submit">Save sale</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- SALES LIST -->
+  <section class="view" id="view-list">
+    <input class="search" type="search" id="search" placeholder="Search name, item, contact...">
+    <div class="filters">
+      <button data-f="all" class="on">All</button>
+      <button data-f="pending">Pending</button>
+      <button data-f="done">Delivered</button>
+    </div>
+    <div id="list"></div>
+    <button class="btn" id="exportBtn" style="background:none;border:1px solid var(--border)">Export to CSV</button>
+  </section>
+
+</main>
+
+<nav class="tabs">
+  <button data-view="view-dash" class="on">Dashboard</button>
+  <button data-view="view-add">+ New sale</button>
+  <button data-view="view-list">Sales</button>
+</nav>
+
+<script>
+const KEY = 'liveSalesTracker_v1';
+let db = load();
+let filter = 'all';
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Array.isArray(d.sales)) return d;
+  } catch (e) {}
+  return { sales: [], currency: '£', target: 10500 };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const money = n => db.currency + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+function hourLabel(h) { const ap = h >= 12 ? 'pm' : 'am'; const hh = h % 12 === 0 ? 12 : h % 12; return hh + ap; }
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showView(b.dataset.view));
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === id));
+  if (id === 'view-add') resetForm();
+  render();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- Form ---------- */
+function resetForm() {
+  const now = new Date();
+  document.getElementById('fDate').value = ymd(now);
+  document.getElementById('fTime').value = hm(now);
+  ['fName','fContact','fDest','fAmount','fItems','fForgot'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('fDelivered').checked = false;
+}
+document.getElementById('saleForm').onsubmit = e => {
+  e.preventDefault();
+  db.sales.push({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    date: document.getElementById('fDate').value,
+    time: document.getElementById('fTime').value,
+    client: document.getElementById('fName').value.trim(),
+    contact: document.getElementById('fContact').value.trim(),
+    dest: document.getElementById('fDest').value.trim(),
+    amount: parseFloat(document.getElementById('fAmount').value) || 0,
+    items: document.getElementById('fItems').value.trim(),
+    forgot: document.getElementById('fForgot').value.trim(),
+    delivered: document.getElementById('fDelivered').checked
+  });
+  save();
+  alert('Sale saved ✓');
+  showView('view-dash');
+};
+
+/* ---------- Dashboard ---------- */
+function render() {
+  const now = new Date();
+  const ym = ymd(now).slice(0, 7);
+  const sales = db.sales;
+  const month = sales.filter(s => s.date.startsWith(ym));
+  const monthTotal = month.reduce((a, s) => a + s.amount, 0);
+  const allTotal = sales.reduce((a, s) => a + s.amount, 0);
+  const pending = sales.filter(s => !s.delivered).length;
+
+  document.getElementById('monthTotal').textContent = money(monthTotal);
+  document.getElementById('allTotal').textContent = money(allTotal);
+  document.getElementById('monthCount').textContent = month.length;
+  document.getElementById('pendingCount').textContent = pending;
+
+  const pct = db.target > 0 ? Math.min(100, (monthTotal / db.target) * 100) : 0;
+  document.getElementById('goalBar').style.width = pct.toFixed(1) + '%';
+  const left = db.target - monthTotal;
+  document.getElementById('goalText').textContent = left > 0
+    ? `Your salary of ${money(db.target)} is paid monthly. You need ${money(left)} more in sales this month.`
+    : `Salary covered ✓ You have ${money(-left)} left over after paying your salary.`;
+
+  // Best hours
+  const hours = Array.from({ length: 24 }, () => ({ total: 0, count: 0 }));
+  sales.forEach(s => {
+    const h = parseInt((s.time || '0:0').split(':')[0], 10);
+    if (!isNaN(h)) { hours[h].total += s.amount; hours[h].count++; }
+  });
+  const max = Math.max(...hours.map(h => h.total), 0);
+  const bestIdx = max > 0 ? hours.findIndex(h => h.total === max) : -1;
+  const chart = document.getElementById('chart');
+  const labels = document.getElementById('chartLabels');
+  chart.innerHTML = ''; labels.innerHTML = '';
+  hours.forEach((h, i) => {
+    const bar = document.createElement('div');
+    bar.className = 'bar' + (i === bestIdx ? ' best' : '');
+    bar.style.height = max > 0 ? Math.max(2, (h.total / max) * 100) + '%' : '2%';
+    bar.title = `${hourLabel(i)}: ${h.count} sale(s), ${money(h.total)}`;
+    chart.appendChild(bar);
+    const l = document.createElement('span');
+    l.textContent = i % 3 === 0 ? hourLabel(i) : '';
+    labels.appendChild(l);
+  });
+  if (bestIdx >= 0) {
+    document.getElementById('bestTime').textContent = `${hourLabel(bestIdx)} - ${hourLabel((bestIdx + 1) % 24)}`;
+    document.getElementById('bestTimeSub').textContent =
+      `${hours[bestIdx].count} sale(s) worth ${money(hours[bestIdx].total)} at this hour`;
+  } else {
+    document.getElementById('bestTime').textContent = 'Make a few sales to see this';
+    document.getElementById('bestTimeSub').textContent = '';
+  }
+
+  renderList();
+}
+
+/* ---------- Sales list ---------- */
+function renderList() {
+  const q = document.getElementById('search').value.toLowerCase();
+  let items = [...db.sales].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  if (filter === 'pending') items = items.filter(s => !s.delivered);
+  if (filter === 'done') items = items.filter(s => s.delivered);
+  if (q) items = items.filter(s => [s.client, s.contact, s.dest, s.items, s.forgot].join(' ').toLowerCase().includes(q));
+
+  const list = document.getElementById('list');
+  if (!items.length) { list.innerHTML = '<div class="empty">No sales here yet</div>'; return; }
+
+  list.innerHTML = items.map(s => `
+    <div class="sale ${s.delivered ? 'done' : ''}">
+      <div class="sale-top">
+        <span class="sale-name">${esc(s.client) || 'No name'}</span>
+        <span class="amount">${money(s.amount)}</span>
+      </div>
+      <div class="sale-meta">
+        📅 ${s.date} &nbsp; 🕒 ${s.time}<br>
+        ${s.contact ? '📞 ' + esc(s.contact) + '<br>' : ''}
+        ${s.dest ? '📍 ' + esc(s.dest) + '<br>' : ''}
+        ${s.items ? '🛍️ ' + esc(s.items) + '<br>' : ''}
+        ${s.forgot ? '📝 ' + esc(s.forgot) : ''}
+      </div>
+      <div style="margin-top:8px"><span class="badge ${s.delivered ? 'done' : ''}">${s.delivered ? 'Delivered' : 'Not delivered yet'}</span></div>
+      <div class="sale-actions">
+        <button onclick="toggleDelivered('${s.id}')">${s.delivered ? 'Mark pending' : 'Mark delivered'}</button>
+        <button class="del" onclick="removeSale('${s.id}')">Delete</button>
+      </div>
+    </div>`).join('');
+}
+function toggleDelivered(id) {
+  const s = db.sales.find(x => x.id === id);
+  if (s) { s.delivered = !s.delivered; save(); render(); }
+}
+function removeSale(id) {
+  if (!confirm('Delete this sale?')) return;
+  db.sales = db.sales.filter(x => x.id !== id);
+  save(); render();
+}
+
+document.getElementById('search').oninput = renderList;
+document.querySelectorAll('.filters button').forEach(b => b.onclick = () => {
+  filter = b.dataset.f;
+  document.querySelectorAll('.filters button').forEach(x => x.classList.toggle('on', x === b));
+  renderList();
+});
+
+/* ---------- Export ---------- */
+document.getElementById('exportBtn').onclick = () => {
+  const head = ['Date','Time','Client','Contact','Destination','Items','Forgot/Extras','Amount','Delivered'];
+  const rows = db.sales.map(s => [s.date, s.time, s.client, s.contact, s.dest, s.items, s.forgot, s.amount, s.delivered ? 'Yes' : 'No']);
+  const csv = [head, ...rows].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = `sales-${ymd(new Date())}.csv`;
+  a.click();
+};
+
+/* ---------- Settings ---------- */
+document.getElementById('settingsBtn').onclick = () => {
+  const cur = prompt('Currency symbol:', db.currency);
+  if (cur !== null && cur.trim()) db.currency = cur.trim();
+  const tgt = prompt('Monthly salary (paid after sales):', db.target);
+  if (tgt !== null && !isNaN(parseFloat(tgt))) db.target = parseFloat(tgt);
+  save(); render();
+};
+
+/* ---------- Home screen icon + installable ---------- */
+function makeIcon(size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, size, size);
+  g.addColorStop(0, '#a855f7'); g.addColorStop(1, '#ec4899');
+  x.fillStyle = g; x.fillRect(0, 0, size, size);
+  x.font = `${size * 0.5}px sans-serif`;
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText('💰', size / 2, size / 2 + size * 0.03);
+  return c.toDataURL('image/png');
+}
+(function setupIcons() {
+  const i180 = makeIcon(180), i192 = makeIcon(192), i512 = makeIcon(512);
+  let link = document.querySelector('link[rel="apple-touch-icon"]');
+  if (!link) { link = document.createElement('link'); link.rel = 'apple-touch-icon'; document.head.appendChild(link); }
+  link.href = i180;
+  const manifest = {
+    name: 'Live Sales Tracker', short_name: 'Sales',
+    start_url: location.href, scope: location.href.split('/').slice(0, -1).join('/') + '/',
+    display: 'standalone', background_color: '#0f0c29', theme_color: '#0f0c29',
+    icons: [
+      { src: i192, sizes: '192x192', type: 'image/png' },
+      { src: i512, sizes: '512x512', type: 'image/png' }
+    ]
+  };
+  const m = document.createElement('link');
+  m.rel = 'manifest';
+  m.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+  document.head.appendChild(m);
+})();
+
+resetForm();
+render();
+</script>
+</body>
+</html>
