@@ -62,6 +62,7 @@
     border: 1px solid var(--border); background: rgba(0,0,0,0.25);
     color: var(--text); font-size: 1rem; font-family: inherit;
   }
+  select option { background: #1e1b4b; color: var(--text); }
   textarea { resize: vertical; min-height: 60px; }
   .toggle { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
   .toggle input { width: auto; transform: scale(1.3); }
@@ -70,6 +71,11 @@
     background: linear-gradient(90deg,var(--accent),var(--accent2)); color: #fff;
     font-weight: 700; font-size: 1rem; cursor: pointer;
   }
+  .btn.ghost { background: none; border: 1px solid var(--border); color: var(--text); }
+  .btn.green { background: linear-gradient(90deg,#059669,#34d399); }
+  .btn.small { margin-top: 0; padding: 12px; font-size: 0.9rem; }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .btn-row .btn { margin-top: 0; }
   .filters { display: flex; gap: 8px; margin: 6px 0 12px; }
   .filters button {
     flex: 1; padding: 9px; border-radius: 12px; border: 1px solid var(--border);
@@ -82,11 +88,14 @@
     border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
   }
   .sale.done { border-left-color: var(--good); }
+  .sale.unknown { border-left-color: #f87171; }
   .sale-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .sale-name { font-weight: 700; }
   .amount { font-weight: 700; color: var(--good); white-space: nowrap; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
   .badge { font-size: 0.7rem; padding: 3px 8px; border-radius: 99px; background: rgba(251,191,36,0.15); color: var(--warn); }
   .badge.done { background: rgba(52,211,153,0.15); color: var(--good); }
+  .badge.missing { background: rgba(248,113,113,0.15); color: #f87171; }
   .sale-meta { font-size: 0.8rem; color: var(--muted); margin-top: 6px; line-height: 1.5; }
   .sale-actions { display: flex; gap: 8px; margin-top: 10px; }
   .sale-actions button {
@@ -102,13 +111,22 @@
   }
   .tabs button {
     flex: 1; padding: 14px 0; background: none; border: none; color: var(--muted);
-    font-size: 0.85rem; cursor: pointer;
+    font-size: 0.8rem; cursor: pointer;
   }
   .tabs button.on { color: var(--text); }
   .view { display: none; }
   .view.on { display: block; }
   .search { margin-bottom: 10px; }
   .top-best { font-size: 1.05rem; font-weight: 700; margin-top: 4px; }
+  .form-title { font-size: 1.05rem; font-weight: 700; margin: 0 0 4px; }
+  .summary-box {
+    white-space: pre-wrap; line-height: 1.55; word-break: break-word;
+    background: rgba(0,0,0,0.25); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px; margin-top: 12px;
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.78rem;
+  }
+  #sumImg { display: none; width: 100%; border-radius: 16px; margin-top: 14px; border: 1px solid var(--border); }
+  #imgBtns { display: none; }
 </style>
 </head>
 <body>
@@ -142,31 +160,43 @@
     </div>
   </section>
 
-  <!-- ADD SALE -->
+  <!-- ADD / EDIT SALE -->
   <section class="view" id="view-add">
     <div class="card">
+      <div class="form-title" id="formTitle">New sale</div>
+      <div class="muted" style="margin-bottom:6px">Only the amount is needed. Fill in the rest when you have it.</div>
       <form id="saleForm">
         <div class="row">
           <div><label>Date</label><input type="date" id="fDate" required></div>
           <div><label>Time</label><input type="time" id="fTime" required></div>
         </div>
-        <label>Client name</label>
-        <input type="text" id="fName" placeholder="e.g. Aunty Grace" required>
+        <label>Client name (leave blank if unknown)</label>
+        <input type="text" id="fName" placeholder="e.g. Aunty Grace">
         <label>Contact (phone / WhatsApp)</label>
         <input type="tel" id="fContact" placeholder="Phone number">
         <label>Destination / delivery address</label>
         <input type="text" id="fDest" placeholder="Where it needs to go">
         <div class="row">
           <div><label>Amount</label><input type="number" step="0.01" min="0" id="fAmount" placeholder="0.00" required></div>
-          <div class="toggle" style="align-self:end;padding-bottom:12px">
-            <input type="checkbox" id="fDelivered"><span>Delivered</span>
+          <div>
+            <label>Payment method</label>
+            <select id="fMethod">
+              <option value="">Not sure</option>
+              <option value="Cash">Cash</option>
+              <option value="Bank transfer">Bank transfer</option>
+              <option value="Mobile money">Mobile money</option>
+              <option value="Other">Other</option>
+            </select>
           </div>
         </div>
-        <label>Items sold</label>
+        <label>Items sold (leave blank if unknown)</label>
         <textarea id="fItems" placeholder="e.g. 2x Blue dress, 1x Handbag"></textarea>
-        <label>What I forgot / extras</label>
-        <textarea id="fForgot" placeholder="Anything you forgot to add, notes, extras..."></textarea>
-        <button class="btn" type="submit">Save sale</button>
+        <label>What I forgot / extras / payment note</label>
+        <textarea id="fForgot" placeholder="Anything you forgot, notes, what the payment was for..."></textarea>
+        <div class="toggle"><input type="checkbox" id="fUnknown"><span>Details missing (paid, but no details yet)</span></div>
+        <div class="toggle"><input type="checkbox" id="fDelivered"><span>Delivered</span></div>
+        <button class="btn" type="submit" id="saveBtn">Save sale</button>
+        <button class="btn ghost" type="button" id="cancelBtn" style="display:none">Cancel</button>
       </form>
     </div>
   </section>
@@ -178,23 +208,57 @@
       <button data-f="all" class="on">All</button>
       <button data-f="pending">Pending</button>
       <button data-f="done">Delivered</button>
+      <button data-f="missing">Missing details</button>
     </div>
     <div id="list"></div>
-    <button class="btn" id="exportBtn" style="background:none;border:1px solid var(--border)">Export to CSV</button>
+    <button class="btn ghost" id="exportBtn">Export to CSV</button>
+  </section>
+
+  <!-- MONTHLY SUMMARY -->
+  <section class="view" id="view-summary">
+    <div class="card">
+      <div class="form-title">Monthly summary</div>
+      <div class="muted">Pick the month, create the picture, then share it with Mum.</div>
+      <label>Month</label>
+      <input type="month" id="sumMonth">
+      <button class="btn" id="makeImgBtn">Create summary picture</button>
+
+      <img id="sumImg" alt="Monthly sales summary">
+      <div id="imgBtns" class="btn-row">
+        <button class="btn green small" id="shareImgBtn">Share picture</button>
+        <button class="btn small ghost" id="saveImgBtn">Save picture</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="muted">Text version (for copying into a message)</div>
+      <div class="summary-box" id="summaryText"></div>
+      <div class="btn-row">
+        <button class="btn small ghost" id="shareTxtBtn">Share text</button>
+        <button class="btn small ghost" id="waBtn">WhatsApp text</button>
+      </div>
+      <button class="btn ghost" id="copyBtn">Copy text</button>
+    </div>
   </section>
 
 </main>
 
+<canvas id="sumCanvas" style="display:none"></canvas>
+
 <nav class="tabs">
   <button data-view="view-dash" class="on">Dashboard</button>
-  <button data-view="view-add">+ New sale</button>
+  <button data-view="view-add" id="newTab">+ New sale</button>
   <button data-view="view-list">Sales</button>
+  <button data-view="view-summary">Summary</button>
 </nav>
 
 <script>
 const KEY = 'liveSalesTracker_v1';
+const BUSINESS_LINE = 'Billy · ZetuHomeFinds TikTok Sales';
 let db = load();
 let filter = 'all';
+let editId = null;
+let imgBlob = null;
 
 function load() {
   try {
@@ -211,29 +275,59 @@ const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const money = n => db.currency + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
 function hourLabel(h) { const ap = h >= 12 ? 'pm' : 'am'; const hh = h % 12 === 0 ? 12 : h % 12; return hh + ap; }
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 /* ---------- Tabs ---------- */
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showView(b.dataset.view));
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  if (b.dataset.view === 'view-add') { editId = null; resetForm(); }
+  showView(b.dataset.view);
+});
 function showView(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === id));
-  if (id === 'view-add') resetForm();
   render();
   window.scrollTo(0, 0);
 }
 
 /* ---------- Form ---------- */
+const formFields = ['fName','fContact','fDest','fAmount','fItems','fForgot'];
 function resetForm() {
   const now = new Date();
   document.getElementById('fDate').value = ymd(now);
   document.getElementById('fTime').value = hm(now);
-  ['fName','fContact','fDest','fAmount','fItems','fForgot'].forEach(id => document.getElementById(id).value = '');
+  formFields.forEach(id => document.getElementById(id).value = '');
+  document.getElementById('fMethod').value = '';
   document.getElementById('fDelivered').checked = false;
+  document.getElementById('fUnknown').checked = false;
+  document.getElementById('formTitle').textContent = 'New sale';
+  document.getElementById('saveBtn').textContent = 'Save sale';
+  document.getElementById('cancelBtn').style.display = 'none';
 }
+function startEdit(id) {
+  const s = db.sales.find(x => x.id === id);
+  if (!s) return;
+  editId = id;
+  document.getElementById('fDate').value = s.date || ymd(new Date());
+  document.getElementById('fTime').value = s.time || '';
+  document.getElementById('fName').value = s.client || '';
+  document.getElementById('fContact').value = s.contact || '';
+  document.getElementById('fDest').value = s.dest || '';
+  document.getElementById('fAmount').value = s.amount || '';
+  document.getElementById('fItems').value = s.items || '';
+  document.getElementById('fForgot').value = s.forgot || '';
+  document.getElementById('fMethod').value = s.method || '';
+  document.getElementById('fDelivered').checked = !!s.delivered;
+  document.getElementById('fUnknown').checked = !!s.unknown;
+  document.getElementById('formTitle').textContent = 'Edit sale';
+  document.getElementById('saveBtn').textContent = 'Save changes';
+  document.getElementById('cancelBtn').style.display = 'block';
+  showView('view-add');
+}
+document.getElementById('cancelBtn').onclick = () => { editId = null; resetForm(); showView('view-list'); };
+
 document.getElementById('saleForm').onsubmit = e => {
   e.preventDefault();
-  db.sales.push({
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+  const data = {
     date: document.getElementById('fDate').value,
     time: document.getElementById('fTime').value,
     client: document.getElementById('fName').value.trim(),
@@ -242,10 +336,21 @@ document.getElementById('saleForm').onsubmit = e => {
     amount: parseFloat(document.getElementById('fAmount').value) || 0,
     items: document.getElementById('fItems').value.trim(),
     forgot: document.getElementById('fForgot').value.trim(),
+    method: document.getElementById('fMethod').value,
+    unknown: document.getElementById('fUnknown').checked,
     delivered: document.getElementById('fDelivered').checked
-  });
+  };
+  if (editId) {
+    const s = db.sales.find(x => x.id === editId);
+    if (s) Object.assign(s, data);
+    editId = null;
+    alert('Changes saved ✓');
+  } else {
+    db.sales.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...data });
+    alert('Sale saved ✓');
+  }
   save();
-  alert('Sale saved ✓');
+  resetForm();
   showView('view-dash');
 };
 
@@ -254,7 +359,7 @@ function render() {
   const now = new Date();
   const ym = ymd(now).slice(0, 7);
   const sales = db.sales;
-  const month = sales.filter(s => s.date.startsWith(ym));
+  const month = sales.filter(s => (s.date || '').startsWith(ym));
   const monthTotal = month.reduce((a, s) => a + s.amount, 0);
   const allTotal = sales.reduce((a, s) => a + s.amount, 0);
   const pending = sales.filter(s => !s.delivered).length;
@@ -302,38 +407,48 @@ function render() {
   }
 
   renderList();
+  renderSummary();
 }
 
 /* ---------- Sales list ---------- */
 function renderList() {
   const q = document.getElementById('search').value.toLowerCase();
-  let items = [...db.sales].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  let items = [...db.sales].sort((a, b) => ((b.date || '') + (b.time || '')).localeCompare((a.date || '') + (a.time || '')));
   if (filter === 'pending') items = items.filter(s => !s.delivered);
   if (filter === 'done') items = items.filter(s => s.delivered);
-  if (q) items = items.filter(s => [s.client, s.contact, s.dest, s.items, s.forgot].join(' ').toLowerCase().includes(q));
+  if (filter === 'missing') items = items.filter(s => s.unknown);
+  if (q) items = items.filter(s => [s.client, s.contact, s.dest, s.items, s.forgot, s.method].join(' ').toLowerCase().includes(q));
 
   const list = document.getElementById('list');
   if (!items.length) { list.innerHTML = '<div class="empty">No sales here yet</div>'; return; }
 
-  list.innerHTML = items.map(s => `
-    <div class="sale ${s.delivered ? 'done' : ''}">
+  list.innerHTML = items.map(s => {
+    const cls = s.unknown ? 'unknown' : (s.delivered ? 'done' : '');
+    return `
+    <div class="sale ${cls}">
       <div class="sale-top">
-        <span class="sale-name">${esc(s.client) || 'No name'}</span>
+        <span class="sale-name">${esc(s.client) || 'Unknown client'}</span>
         <span class="amount">${money(s.amount)}</span>
       </div>
       <div class="sale-meta">
-        📅 ${s.date} &nbsp; 🕒 ${s.time}<br>
+        📅 ${esc(s.date)} &nbsp; 🕒 ${esc(s.time)}<br>
+        ${s.method ? '💳 ' + esc(s.method) + '<br>' : ''}
         ${s.contact ? '📞 ' + esc(s.contact) + '<br>' : ''}
         ${s.dest ? '📍 ' + esc(s.dest) + '<br>' : ''}
         ${s.items ? '🛍️ ' + esc(s.items) + '<br>' : ''}
         ${s.forgot ? '📝 ' + esc(s.forgot) : ''}
       </div>
-      <div style="margin-top:8px"><span class="badge ${s.delivered ? 'done' : ''}">${s.delivered ? 'Delivered' : 'Not delivered yet'}</span></div>
+      <div class="badges">
+        <span class="badge ${s.delivered ? 'done' : ''}">${s.delivered ? 'Delivered' : 'Not delivered yet'}</span>
+        ${s.unknown ? '<span class="badge missing">Details missing</span>' : ''}
+      </div>
       <div class="sale-actions">
+        <button onclick="startEdit('${s.id}')">Edit</button>
         <button onclick="toggleDelivered('${s.id}')">${s.delivered ? 'Mark pending' : 'Mark delivered'}</button>
         <button class="del" onclick="removeSale('${s.id}')">Delete</button>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 function toggleDelivered(id) {
   const s = db.sales.find(x => x.id === id);
@@ -352,10 +467,273 @@ document.querySelectorAll('.filters button').forEach(b => b.onclick = () => {
   renderList();
 });
 
+/* ---------- Monthly summary data ---------- */
+function summaryMonth() { return document.getElementById('sumMonth').value || ymd(new Date()).slice(0, 7); }
+
+function getMonthData(ym) {
+  const [y, m] = ym.split('-');
+  const monthName = `${MONTHS[parseInt(m, 10) - 1]} ${y}`;
+  const month = db.sales.filter(s => (s.date || '').startsWith(ym));
+  const total = month.reduce((a, s) => a + s.amount, 0);
+  const delivered = month.filter(s => s.delivered).length;
+  const pending = month.length - delivered;
+  const missing = month.filter(s => s.unknown).length;
+  const methods = {};
+  month.forEach(s => {
+    const k = s.method || 'Not recorded';
+    methods[k] = (methods[k] || 0) + s.amount;
+  });
+  const left = db.target - total;
+  const pct = db.target > 0 ? Math.min(100, (total / db.target) * 100) : 0;
+  const sorted = [...month].sort((a, b) => ((a.date || '') + (a.time || '')).localeCompare((b.date || '') + (b.time || '')));
+  return { monthName, month, total, delivered, pending, missing, methods, left, pct, sorted };
+}
+
+/* ---------- Text version ---------- */
+function buildSummary(ym) {
+  const d = getMonthData(ym);
+  const methodLines = Object.keys(d.methods).length
+    ? Object.entries(d.methods).map(([k, v]) => `${k}: ${money(v)}`).join('\n')
+    : 'No sales this month';
+  const salaryLine = d.left > 0
+    ? `Still needed to cover salary: ${money(d.left)}`
+    : `Balance after salary: ${money(-d.left)}`;
+  const saleLines = d.sorted.length
+    ? d.sorted.map(s => {
+        const dt = s.date ? s.date.slice(8, 10) + '/' + s.date.slice(5, 7) : '';
+        const status = s.unknown ? 'Details missing' : (s.delivered ? 'Delivered' : 'Pending');
+        return `${dt}, ${s.client || 'Unknown client'}, ${money(s.amount)}, ${status}`;
+      }).join('\n')
+    : 'None';
+  return [
+    BUSINESS_LINE,
+    `Sales summary for ${d.monthName}`,
+    '',
+    `Total sales: ${money(d.total)} (${d.month.length} sale${d.month.length === 1 ? '' : 's'})`,
+    `Delivered: ${d.delivered}  |  Still to deliver: ${d.pending}`,
+    `Details still missing: ${d.missing}`,
+    '',
+    'By payment method:',
+    methodLines,
+    '',
+    `Salary due (monthly): ${money(db.target)}`,
+    salaryLine,
+    '',
+    'Sales list:',
+    saleLines
+  ].join('\n');
+}
+function renderSummary() {
+  document.getElementById('summaryText').textContent = buildSummary(summaryMonth());
+}
+
+/* ---------- Summary picture (drawn on canvas) ---------- */
+const FONT = '"Segoe UI", Roboto, -apple-system, Helvetica, Arial, sans-serif';
+
+function rr(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function trunc(ctx, s, maxW) {
+  s = String(s || '');
+  if (ctx.measureText(s).width <= maxW) return s;
+  while (s.length > 1 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+  return s + '…';
+}
+
+function drawSummaryImage(ym) {
+  const d = getMonthData(ym);
+  const shown = d.sorted.slice(0, 12);
+  const extra = d.sorted.length - shown.length;
+  const W = 1080;
+  const listY = 1590;
+  const rowsH = shown.length ? shown.length * 52 + (extra > 0 ? 60 : 0) : 90;
+  const listH = 120 + rowsH;
+  const H = listY + listH + 110;
+
+  const c = document.getElementById('sumCanvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+
+  // Background
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#0f0c29');
+  bg.addColorStop(0.5, '#302b63');
+  bg.addColorStop(1, '#1e1b4b');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const card = (x, y, w, h) => {
+    rr(ctx, x, y, w, h, 28);
+    ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fill();
+    rr(ctx, x, y, w, h, 28);
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 2; ctx.stroke();
+  };
+  const text = (s, x, y, font, color, align = 'left') => {
+    ctx.font = `${font} ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(s, x, y);
+  };
+
+  // Header
+  text('BILLY', 80, 110, '700 34px', '#a5a0c8');
+  text('ZetuHomeFinds', 80, 200, '800 96px', '#f5f3ff');
+  text('TikTok Sales', 80, 268, '600 48px', '#ec4899');
+  text(d.monthName, W - 80, 268, '600 42px', '#a5a0c8', 'right');
+  ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(80, 310, W - 160, 2);
+
+  // Total card
+  card(60, 350, W - 120, 290);
+  text('TOTAL SALES', 100, 420, '700 30px', '#a5a0c8');
+  text(money(d.total), 100, 540, '800 128px', '#34d399');
+  text(`${d.month.length} sale${d.month.length === 1 ? '' : 's'} · ${d.delivered} delivered`, 100, 598, '500 36px', '#a5a0c8');
+
+  // Stat boxes
+  const bw = (W - 140) / 2, bh = 160;
+  const stats = [
+    { label: 'DELIVERED', value: String(d.delivered), color: '#34d399' },
+    { label: 'STILL TO DELIVER', value: String(d.pending), color: '#fbbf24' },
+    { label: 'DETAILS MISSING', value: String(d.missing), color: '#f87171' },
+    d.left > 0
+      ? { label: 'STILL TO COVER SALARY', value: money(d.left), color: '#f5f3ff' }
+      : { label: 'LEFT AFTER SALARY', value: money(-d.left), color: '#34d399' }
+  ];
+  stats.forEach((st, i) => {
+    const x = 60 + (i % 2) * (bw + 20);
+    const y = 670 + Math.floor(i / 2) * (bh + 20);
+    card(x, y, bw, bh);
+    text(st.label, x + 30, y + 60, '700 26px', '#a5a0c8');
+    text(st.value, x + 30, y + 130, '800 52px', st.color);
+  });
+
+  // Payment methods
+  card(60, 1040, W - 120, 310);
+  text('PAYMENT METHODS', 100, 1098, '700 30px', '#a5a0c8');
+  const mEntries = Object.entries(d.methods);
+  if (mEntries.length) {
+    mEntries.slice(0, 4).forEach(([k, v], i) => {
+      const y = 1150 + i * 56;
+      text(k, 100, y, '600 38px', '#f5f3ff');
+      text(money(v), W - 100, y, '700 38px', '#34d399', 'right');
+    });
+  } else {
+    text('No sales this month', 100, 1150, '500 36px', '#a5a0c8');
+  }
+
+  // Salary progress
+  card(60, 1380, W - 120, 180);
+  text('MONTHLY SALARY', 100, 1430, '700 30px', '#a5a0c8');
+  text(`${money(db.target)} paid monthly · ${d.pct.toFixed(0)}% covered`, 100, 1490, '600 38px', '#f5f3ff');
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  rr(ctx, 100, 1510, W - 200, 22, 11); ctx.fill();
+  const pg = ctx.createLinearGradient(100, 0, W - 100, 0);
+  pg.addColorStop(0, '#a855f7'); pg.addColorStop(1, '#ec4899');
+  ctx.fillStyle = pg;
+  rr(ctx, 100, 1510, Math.max(22, (W - 200) * d.pct / 100), 22, 11); ctx.fill();
+
+  // Sales list
+  card(60, listY, W - 120, listH);
+  text('SALES THIS MONTH', 100, listY + 56, '700 30px', '#a5a0c8');
+  if (!shown.length) {
+    text('No sales this month', 100, listY + 130, '500 36px', '#a5a0c8');
+  } else {
+    const y0 = listY + 100;
+    shown.forEach((s, i) => {
+      const y = y0 + i * 52;
+      const dt = s.date ? s.date.slice(8, 10) + '/' + s.date.slice(5, 7) : '';
+      const status = s.unknown ? 'Missing details' : (s.delivered ? 'Delivered' : 'Pending');
+      const sc = s.unknown ? '#f87171' : (s.delivered ? '#34d399' : '#fbbf24');
+      text(dt, 100, y, '500 30px', '#a5a0c8');
+      ctx.font = `600 30px ${FONT}`;
+      text(trunc(ctx, s.client || 'Unknown client', 320), 220, y, '600 30px', '#f5f3ff');
+      text(money(s.amount), 800, y, '700 30px', '#f5f3ff', 'right');
+      text(status, 840, y, '600 24px', sc);
+    });
+    if (extra > 0) {
+      text(`+ ${extra} more sale${extra === 1 ? '' : 's'} (see the app)`, 100, y0 + shown.length * 52 + 30, '500 28px', '#a5a0c8');
+    }
+  }
+
+  // Footer
+  text(`Generated ${new Date().toLocaleDateString()}`, W / 2, H - 50, '500 26px', '#a5a0c8', 'center');
+
+  return c;
+}
+
+function makeSummaryPicture() {
+  const ym = summaryMonth();
+  const canvas = drawSummaryImage(ym);
+  canvas.toBlob(blob => {
+    imgBlob = blob;
+    const img = document.getElementById('sumImg');
+    img.src = URL.createObjectURL(blob);
+    img.style.display = 'block';
+    document.getElementById('imgBtns').style.display = 'grid';
+    img.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 'image/png');
+}
+
+function downloadPicture() {
+  if (!imgBlob) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(imgBlob);
+  a.download = `sales-summary-${summaryMonth()}.png`;
+  a.click();
+}
+
+document.getElementById('makeImgBtn').onclick = makeSummaryPicture;
+document.getElementById('saveImgBtn').onclick = downloadPicture;
+document.getElementById('shareImgBtn').onclick = async () => {
+  if (!imgBlob) return;
+  const file = new File([imgBlob], `sales-summary-${summaryMonth()}.png`, { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Sales summary' }); }
+    catch (e) { /* cancelled */ }
+  } else {
+    downloadPicture();
+    alert('Sharing pictures is not supported in this browser. The picture was saved to your downloads. Send it from there.');
+  }
+};
+
+document.getElementById('sumMonth').onchange = () => {
+  imgBlob = null;
+  document.getElementById('sumImg').style.display = 'none';
+  document.getElementById('imgBtns').style.display = 'none';
+  renderSummary();
+};
+
+/* ---------- Text sharing ---------- */
+document.getElementById('shareTxtBtn').onclick = async () => {
+  const text = buildSummary(summaryMonth());
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Sales summary', text }); }
+    catch (e) { /* cancelled */ }
+  } else {
+    copyToClipboard(text);
+  }
+};
+document.getElementById('waBtn').onclick = () => {
+  window.open('https://wa.me/?text=' + encodeURIComponent(buildSummary(summaryMonth())), '_blank');
+};
+document.getElementById('copyBtn').onclick = () => copyToClipboard(buildSummary(summaryMonth()));
+
+function copyToClipboard(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => alert('Summary copied. Paste it into WhatsApp or any app.'))
+      .catch(() => alert('Could not copy automatically. Select the text in the box and copy it.'));
+  } else {
+    alert('Select the text in the box and copy it.');
+  }
+}
+
 /* ---------- Export ---------- */
 document.getElementById('exportBtn').onclick = () => {
-  const head = ['Date','Time','Client','Contact','Destination','Items','Forgot/Extras','Amount','Delivered'];
-  const rows = db.sales.map(s => [s.date, s.time, s.client, s.contact, s.dest, s.items, s.forgot, s.amount, s.delivered ? 'Yes' : 'No']);
+  const head = ['Date','Time','Client','Contact','Destination','Items','Forgot/Extras','Payment method','Details missing','Amount','Delivered'];
+  const rows = db.sales.map(s => [s.date, s.time, s.client, s.contact, s.dest, s.items, s.forgot, s.method, s.unknown ? 'Yes' : 'No', s.amount, s.delivered ? 'Yes' : 'No']);
   const csv = [head, ...rows].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
@@ -405,6 +783,7 @@ function makeIcon(size) {
   document.head.appendChild(m);
 })();
 
+document.getElementById('sumMonth').value = ymd(new Date()).slice(0, 7);
 resetForm();
 render();
 </script>
