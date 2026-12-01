@@ -159,7 +159,7 @@
       <div class="filters" id="periodBtns">
         <button data-p="today">Today</button>
         <button data-p="week">This week</button>
-        <button data-p="month">This month</button>
+        <button data-p="month">This cycle</button>
         <button data-p="all">All time</button>
       </div>
       <div class="grid">
@@ -245,14 +245,14 @@
   <section class="view" id="view-summary">
     <div class="card">
       <div class="form-title">Summary picture</div>
-      <div class="muted">Choose a whole month or one week, then create the picture to share with Mum.</div>
+      <div class="muted">Choose a cycle (28th to 27th) or one week, then create the picture to share with Mum.</div>
       <label>Period</label>
       <select id="sumPeriod">
-        <option value="month">Whole month</option>
+        <option value="month">Cycle (28th to 27th)</option>
         <option value="week">One week</option>
       </select>
       <div id="monthPick">
-        <label>Month</label>
+        <label>Cycle starting on the 28th of</label>
         <input type="month" id="sumMonth">
       </div>
       <div id="weekPick" style="display:none">
@@ -356,6 +356,25 @@ function hourLabel(h) { const ap = h >= 12 ? 'pm' : 'am'; const hh = h % 12 === 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 function shortDate(d) { return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; }
 
+/* ---------- Cycles: 28th to 27th ---------- */
+const CYCLE_DAY = 28;
+// Cycle starting on the 28th of month index m (0-based, may roll over the year)
+function cycleStart(y, m) {
+  const start = new Date(y, m, CYCLE_DAY);
+  const end = new Date(y, m + 1, CYCLE_DAY - 1);
+  return {
+    from: ymd(start),
+    to: ymd(end),
+    label: `${start.getDate()} ${MONTHS[start.getMonth()].slice(0, 3)} - ${end.getDate()} ${MONTHS[end.getMonth()].slice(0, 3)} ${end.getFullYear()}`
+  };
+}
+// The cycle that contains the given date
+function cycleFor(now) {
+  let y = now.getFullYear(), m = now.getMonth();
+  if (now.getDate() < CYCLE_DAY) m -= 1;
+  return cycleStart(y, m);
+}
+
 /* ---------- Period ranges (used by dashboard) ---------- */
 function periodRange(p) {
   const now = new Date();
@@ -368,9 +387,8 @@ function periodRange(p) {
     return { from: ymd(mon), to: ymd(sun), label: 'This week' };
   }
   if (p === 'month') {
-    const y = now.getFullYear(), m = now.getMonth() + 1;
-    const last = new Date(y, m, 0).getDate();
-    return { from: `${y}-${pad(m)}-01`, to: `${y}-${pad(m)}-${pad(last)}`, label: 'This month' };
+    const c = cycleFor(now);
+    return { from: c.from, to: c.to, label: 'This cycle' };
   }
   return { from: '0000-00-00', to: '9999-99-99', label: 'All time' };
 }
@@ -491,13 +509,13 @@ function render() {
   // Waiting deliveries (all time)
   document.getElementById('pendingCount').textContent = sales.filter(s => !s.delivered).length;
 
-  // Monthly salary progress (always this calendar month)
+  // Monthly salary progress (always the current 28th to 27th cycle)
   const monthTotal = sales.filter(s => inRange(s, monthR)).reduce((a, s) => a + s.amount, 0);
   const pct = db.target > 0 ? Math.min(100, (monthTotal / db.target) * 100) : 0;
   document.getElementById('goalBar').style.width = pct.toFixed(1) + '%';
   const left = db.target - monthTotal;
   document.getElementById('goalText').textContent = left > 0
-    ? `Your salary of ${money(db.target)} is paid monthly. You need ${money(left)} more in sales this month.`
+    ? `Your salary of ${money(db.target)} is paid monthly. You need ${money(left)} more in sales this cycle.`
     : `Salary covered ✓ You have ${money(-left)} left over after paying your salary.`;
 
   // Best hours (for the selected period)
@@ -704,10 +722,10 @@ function summaryRange() {
     const sun = new Date(y, m - 1, d - dow + 6);
     return { type: 'week', from: ymd(mon), to: ymd(sun), label: `Week ${shortDate(mon)} - ${shortDate(sun)} ${sun.getFullYear()}` };
   }
-  const v = document.getElementById('sumMonth').value || ymd(new Date()).slice(0, 7);
+  const v = document.getElementById('sumMonth').value || cycleFor(new Date()).from.slice(0, 7);
   const [y, m] = v.split('-').map(Number);
-  const last = new Date(y, m, 0).getDate();
-  return { type: 'month', from: `${y}-${pad(m)}-01`, to: `${y}-${pad(m)}-${pad(last)}`, label: `${MONTHS[m - 1]} ${y}` };
+  const c = cycleStart(y, m - 1);
+  return { type: 'month', from: c.from, to: c.to, label: c.label };
 }
 
 function getPeriodData(r) {
@@ -823,7 +841,7 @@ function drawSummaryImage(r) {
   text('BILLY', 80, 110, '700 34px', '#a5a0c8');
   text('ZetuHomeFinds', 80, 200, '800 96px', '#f5f3ff');
   text('TikTok Sales', 80, 268, '600 48px', '#ec4899');
-  text(d.label, W - 80, 268, '600 40px', '#a5a0c8', 'right');
+  text(d.label, W - 80, 268, '600 36px', '#a5a0c8', 'right');
   ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(80, 310, W - 160, 2);
 
   // Total card
@@ -867,7 +885,7 @@ function drawSummaryImage(r) {
     text('No sales in this period', 100, 1150, '500 36px', '#a5a0c8');
   }
 
-  // Salary block (monthly only)
+  // Salary block (cycle summaries only)
   card(60, 1380, W - 120, 180);
   if (d.type === 'month') {
     text('MONTHLY SALARY', 100, 1430, '700 30px', '#a5a0c8');
@@ -880,7 +898,7 @@ function drawSummaryImage(r) {
     rr(ctx, 100, 1510, Math.max(22, (W - 200) * d.pct / 100), 22, 11); ctx.fill();
   } else {
     text('SALARY', 100, 1430, '700 30px', '#a5a0c8');
-    text(`${money(db.target)} is paid monthly, shown in the monthly summary`, 100, 1490, '500 34px', '#f5f3ff');
+    text(`${money(db.target)} is paid monthly, shown in the cycle summary`, 100, 1490, '500 34px', '#f5f3ff');
   }
 
   // Sales list
@@ -1021,7 +1039,7 @@ function makeIcon(size) {
   document.head.appendChild(m);
 })();
 
-document.getElementById('sumMonth').value = ymd(new Date()).slice(0, 7);
+document.getElementById('sumMonth').value = cycleFor(new Date()).from.slice(0, 7);
 document.getElementById('sumDay').value = ymd(new Date());
 resetForm();
 render();
