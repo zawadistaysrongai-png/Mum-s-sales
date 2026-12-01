@@ -47,6 +47,7 @@
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .stat small { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: .06em; }
   .stat .val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+  .today-big { font-size: 2rem; font-weight: 800; margin-top: 4px; color: var(--good); }
   .progress { height: 12px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; margin-top: 10px; }
   .progress > div { height: 100%; background: linear-gradient(90deg,var(--accent),var(--accent2)); border-radius: 99px; transition: width .6s; }
   .muted { color: var(--muted); font-size: 0.85rem; }
@@ -76,9 +77,9 @@
   .btn.small { margin-top: 0; padding: 12px; font-size: 0.9rem; }
   .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
   .btn-row .btn { margin-top: 0; }
-  .filters { display: flex; gap: 8px; margin: 6px 0 12px; }
+  .filters { display: flex; gap: 8px; margin: 6px 0 12px; flex-wrap: wrap; }
   .filters button {
-    flex: 1; padding: 9px; border-radius: 12px; border: 1px solid var(--border);
+    flex: 1 1 auto; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--border);
     background: transparent; color: var(--muted); cursor: pointer; font-size: 0.85rem;
   }
   .filters button.on { background: rgba(168,85,247,0.25); color: var(--text); border-color: var(--accent); }
@@ -103,6 +104,11 @@
     background: rgba(255,255,255,0.04); color: var(--text); font-size: 0.8rem; cursor: pointer;
   }
   .sale-actions .del { color: #f87171; }
+  .sale-row {
+    display: flex; justify-content: space-between; gap: 10px; align-items: center;
+    padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.95rem;
+  }
+  .sale-row:last-child { border-bottom: none; }
   .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
   .tabs {
     position: fixed; bottom: 0; left: 0; right: 0; display: flex;
@@ -111,7 +117,7 @@
   }
   .tabs button {
     flex: 1; padding: 14px 0; background: none; border: none; color: var(--muted);
-    font-size: 0.8rem; cursor: pointer;
+    font-size: 0.72rem; cursor: pointer;
   }
   .tabs button.on { color: var(--text); }
   .view { display: none; }
@@ -140,19 +146,41 @@
 
   <!-- DASHBOARD -->
   <section class="view on" id="view-dash">
+
     <div class="card">
-      <div class="grid">
-        <div class="stat"><small>This month</small><div class="val" id="monthTotal">-</div></div>
-        <div class="stat"><small>All time</small><div class="val" id="allTotal">-</div></div>
-        <div class="stat"><small>Sales this month</small><div class="val" id="monthCount">-</div></div>
+      <div class="stat"><small>Today</small></div>
+      <div class="grid" style="margin-top:6px">
+        <div><div class="today-big" id="todayTotal">-</div><div class="muted" id="todayCount">-</div></div>
         <div class="stat"><small>Waiting delivery</small><div class="val" id="pendingCount">-</div></div>
       </div>
-      <div class="muted" style="margin-top:14px" id="goalText">-</div>
+    </div>
+
+    <div class="card">
+      <div class="filters" id="periodBtns">
+        <button data-p="today">Today</button>
+        <button data-p="week">This week</button>
+        <button data-p="month">This month</button>
+        <button data-p="all">All time</button>
+      </div>
+      <div class="grid">
+        <div class="stat"><small id="pLabel">Total</small><div class="val" id="pTotal">-</div></div>
+        <div class="stat"><small id="pCountLabel">Sales</small><div class="val" id="pCount">-</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stat"><small>Monthly salary</small></div>
+      <div class="muted" style="margin-top:8px" id="goalText">-</div>
       <div class="progress"><div id="goalBar" style="width:0%"></div></div>
     </div>
 
     <div class="card">
-      <div class="stat"><small>Best time to sell</small></div>
+      <div class="stat"><small>Pending deliveries (oldest first)</small></div>
+      <div id="pendingList" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <div class="stat"><small id="bestLabel">Best time to sell</small></div>
       <div class="top-best" id="bestTime">Make a few sales to see this</div>
       <div class="muted" id="bestTimeSub"></div>
       <div class="chart" id="chart"></div>
@@ -211,19 +239,29 @@
       <button data-f="missing">Missing details</button>
     </div>
     <div id="list"></div>
-    <button class="btn ghost" id="exportBtn">Export to CSV</button>
   </section>
 
-  <!-- MONTHLY SUMMARY -->
+  <!-- SUMMARY -->
   <section class="view" id="view-summary">
     <div class="card">
-      <div class="form-title">Monthly summary</div>
-      <div class="muted">Pick the month, create the picture, then share it with Mum.</div>
-      <label>Month</label>
-      <input type="month" id="sumMonth">
+      <div class="form-title">Summary picture</div>
+      <div class="muted">Choose a whole month or one week, then create the picture to share with Mum.</div>
+      <label>Period</label>
+      <select id="sumPeriod">
+        <option value="month">Whole month</option>
+        <option value="week">One week</option>
+      </select>
+      <div id="monthPick">
+        <label>Month</label>
+        <input type="month" id="sumMonth">
+      </div>
+      <div id="weekPick" style="display:none">
+        <label>Any day in that week (Monday to Sunday is used)</label>
+        <input type="date" id="sumDay">
+      </div>
       <button class="btn" id="makeImgBtn">Create summary picture</button>
 
-      <img id="sumImg" alt="Monthly sales summary">
+      <img id="sumImg" alt="Sales summary">
       <div id="imgBtns" class="btn-row">
         <button class="btn green small" id="shareImgBtn">Share picture</button>
         <button class="btn small ghost" id="saveImgBtn">Save picture</button>
@@ -241,6 +279,43 @@
     </div>
   </section>
 
+  <!-- MORE -->
+  <section class="view" id="view-more">
+    <div class="card">
+      <div class="form-title">Best selling items</div>
+      <div class="muted">Items mentioned most often in your sales.</div>
+      <div id="bestItems" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <div class="form-title">Top clients</div>
+      <div class="muted">Ranked by total spent.</div>
+      <div id="topClients" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <div class="form-title">Currency and salary</div>
+      <label>Currency symbol</label>
+      <input type="text" id="setCurrency">
+      <label>Monthly salary (paid after sales)</label>
+      <input type="number" step="0.01" min="0" id="setTarget">
+      <button class="btn" id="saveSettingsBtn">Save</button>
+    </div>
+
+    <div class="card">
+      <div class="form-title">Backup and restore</div>
+      <div class="muted">Download a backup file and keep it safe, for example in Google Drive or sent to your email. Restoring a backup replaces the sales on this phone.</div>
+      <button class="btn green" id="backupBtn">Download backup</button>
+      <label>Restore from a backup file</label>
+      <input type="file" id="restoreFile" accept=".json,application/json">
+    </div>
+
+    <div class="card">
+      <div class="form-title">Export</div>
+      <button class="btn ghost" id="exportBtn" style="margin-top:0">Export to CSV (for Excel or Sheets)</button>
+    </div>
+  </section>
+
 </main>
 
 <canvas id="sumCanvas" style="display:none"></canvas>
@@ -250,6 +325,7 @@
   <button data-view="view-add" id="newTab">+ New sale</button>
   <button data-view="view-list">Sales</button>
   <button data-view="view-summary">Summary</button>
+  <button data-view="view-more">More</button>
 </nav>
 
 <script>
@@ -259,6 +335,7 @@ let db = load();
 let filter = 'all';
 let editId = null;
 let imgBlob = null;
+let dashPeriod = 'today';
 
 function load() {
   try {
@@ -274,20 +351,54 @@ const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
 const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const money = n => db.currency + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
 function hourLabel(h) { const ap = h >= 12 ? 'pm' : 'am'; const hh = h % 12 === 0 ? 12 : h % 12; return hh + ap; }
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+function shortDate(d) { return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; }
+
+/* ---------- Period ranges (used by dashboard) ---------- */
+function periodRange(p) {
+  const now = new Date();
+  const today = ymd(now);
+  if (p === 'today') return { from: today, to: today, label: 'Today' };
+  if (p === 'week') {
+    const dow = (now.getDay() + 6) % 7;
+    const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow);
+    const sun = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow + 6);
+    return { from: ymd(mon), to: ymd(sun), label: 'This week' };
+  }
+  if (p === 'month') {
+    const y = now.getFullYear(), m = now.getMonth() + 1;
+    const last = new Date(y, m, 0).getDate();
+    return { from: `${y}-${pad(m)}-01`, to: `${y}-${pad(m)}-${pad(last)}`, label: 'This month' };
+  }
+  return { from: '0000-00-00', to: '9999-99-99', label: 'All time' };
+}
+function inRange(s, r) { const d = s.date || ''; return d >= r.from && d <= r.to; }
 
 /* ---------- Tabs ---------- */
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.view === 'view-add') { editId = null; resetForm(); }
   showView(b.dataset.view);
 });
+document.getElementById('settingsBtn').onclick = () => showView('view-more');
+
 function showView(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === id));
+  if (id === 'view-more') {
+    document.getElementById('setCurrency').value = db.currency;
+    document.getElementById('setTarget').value = db.target;
+  }
   render();
   window.scrollTo(0, 0);
 }
+
+/* Period buttons on dashboard */
+document.querySelectorAll('#periodBtns button').forEach(b => b.onclick = () => {
+  dashPeriod = b.dataset.p;
+  render();
+});
 
 /* ---------- Form ---------- */
 const formFields = ['fName','fContact','fDest','fAmount','fItems','fForgot'];
@@ -356,19 +467,32 @@ document.getElementById('saleForm').onsubmit = e => {
 
 /* ---------- Dashboard ---------- */
 function render() {
-  const now = new Date();
-  const ym = ymd(now).slice(0, 7);
   const sales = db.sales;
-  const month = sales.filter(s => (s.date || '').startsWith(ym));
-  const monthTotal = month.reduce((a, s) => a + s.amount, 0);
-  const allTotal = sales.reduce((a, s) => a + s.amount, 0);
-  const pending = sales.filter(s => !s.delivered).length;
+  const todayR = periodRange('today');
+  const monthR = periodRange('month');
+  const r = periodRange(dashPeriod);
 
-  document.getElementById('monthTotal').textContent = money(monthTotal);
-  document.getElementById('allTotal').textContent = money(allTotal);
-  document.getElementById('monthCount').textContent = month.length;
-  document.getElementById('pendingCount').textContent = pending;
+  // Today card (always today)
+  const todaySales = sales.filter(s => inRange(s, todayR));
+  const todayTotal = todaySales.reduce((a, s) => a + s.amount, 0);
+  document.getElementById('todayTotal').textContent = money(todayTotal);
+  document.getElementById('todayCount').textContent =
+    `${todaySales.length} sale${todaySales.length === 1 ? '' : 's'} today`;
 
+  // Selected period
+  const pSales = sales.filter(s => inRange(s, r));
+  const pTotal = pSales.reduce((a, s) => a + s.amount, 0);
+  document.getElementById('pLabel').textContent = `Total · ${r.label}`;
+  document.getElementById('pTotal').textContent = money(pTotal);
+  document.getElementById('pCountLabel').textContent = `Sales · ${r.label}`;
+  document.getElementById('pCount').textContent = pSales.length;
+  document.querySelectorAll('#periodBtns button').forEach(b => b.classList.toggle('on', b.dataset.p === dashPeriod));
+
+  // Waiting deliveries (all time)
+  document.getElementById('pendingCount').textContent = sales.filter(s => !s.delivered).length;
+
+  // Monthly salary progress (always this calendar month)
+  const monthTotal = sales.filter(s => inRange(s, monthR)).reduce((a, s) => a + s.amount, 0);
   const pct = db.target > 0 ? Math.min(100, (monthTotal / db.target) * 100) : 0;
   document.getElementById('goalBar').style.width = pct.toFixed(1) + '%';
   const left = db.target - monthTotal;
@@ -376,9 +500,9 @@ function render() {
     ? `Your salary of ${money(db.target)} is paid monthly. You need ${money(left)} more in sales this month.`
     : `Salary covered ✓ You have ${money(-left)} left over after paying your salary.`;
 
-  // Best hours
+  // Best hours (for the selected period)
   const hours = Array.from({ length: 24 }, () => ({ total: 0, count: 0 }));
-  sales.forEach(s => {
+  pSales.forEach(s => {
     const h = parseInt((s.time || '0:0').split(':')[0], 10);
     if (!isNaN(h)) { hours[h].total += s.amount; hours[h].count++; }
   });
@@ -397,17 +521,45 @@ function render() {
     l.textContent = i % 3 === 0 ? hourLabel(i) : '';
     labels.appendChild(l);
   });
+  document.getElementById('bestLabel').textContent = `Best time to sell · ${r.label}`;
   if (bestIdx >= 0) {
     document.getElementById('bestTime').textContent = `${hourLabel(bestIdx)} - ${hourLabel((bestIdx + 1) % 24)}`;
     document.getElementById('bestTimeSub').textContent =
       `${hours[bestIdx].count} sale(s) worth ${money(hours[bestIdx].total)} at this hour`;
   } else {
-    document.getElementById('bestTime').textContent = 'Make a few sales to see this';
+    document.getElementById('bestTime').textContent = 'No sales in this period yet';
     document.getElementById('bestTimeSub').textContent = '';
   }
 
+  renderPending();
   renderList();
+  renderInsights();
   renderSummary();
+}
+
+/* ---------- Pending deliveries ---------- */
+function renderPending() {
+  const items = db.sales
+    .filter(s => !s.delivered)
+    .sort((a, b) => ((a.date || '') + (a.time || '')).localeCompare((b.date || '') + (b.time || '')));
+  const el = document.getElementById('pendingList');
+  if (!items.length) { el.innerHTML = '<div class="muted">Nothing waiting. All deliveries are done ✓</div>'; return; }
+  el.innerHTML = items.map(s => `
+    <div class="sale" style="margin-bottom:8px">
+      <div class="sale-top">
+        <span class="sale-name">${esc(s.client) || 'Unknown client'}</span>
+        <span class="amount">${money(s.amount)}</span>
+      </div>
+      <div class="sale-meta">
+        📅 ${esc(s.date)}
+        ${s.dest ? '<br>📍 ' + esc(s.dest) : ''}
+        ${s.contact ? '<br>📞 ' + esc(s.contact) : ''}
+        ${s.items ? '<br>🛍️ ' + esc(s.items) : ''}
+      </div>
+      <div class="sale-actions">
+        <button onclick="toggleDelivered('${s.id}')">Mark delivered</button>
+      </div>
+    </div>`).join('');
 }
 
 /* ---------- Sales list ---------- */
@@ -461,43 +613,125 @@ function removeSale(id) {
 }
 
 document.getElementById('search').oninput = renderList;
-document.querySelectorAll('.filters button').forEach(b => b.onclick = () => {
+document.querySelectorAll('.filters button[data-f]').forEach(b => b.onclick = () => {
   filter = b.dataset.f;
-  document.querySelectorAll('.filters button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.filters button[data-f]').forEach(x => x.classList.toggle('on', x === b));
   renderList();
 });
 
-/* ---------- Monthly summary data ---------- */
-function summaryMonth() { return document.getElementById('sumMonth').value || ymd(new Date()).slice(0, 7); }
+/* ---------- Insights: best items and top clients ---------- */
+function renderInsights() {
+  const itemCounts = {};
+  const clients = {};
+  db.sales.forEach(s => {
+    (s.items || '').split(/[,\n;]+/).forEach(part => {
+      const it = part.trim().replace(/^\d+\s*x\s*/i, '').replace(/\s+/g, ' ').toLowerCase();
+      if (it) itemCounts[it] = (itemCounts[it] || 0) + 1;
+    });
+    const key = (s.client || '').trim().toLowerCase();
+    if (key) {
+      if (!clients[key]) clients[key] = { name: s.client.trim(), count: 0, total: 0 };
+      clients[key].count++;
+      clients[key].total += s.amount;
+    }
+  });
 
-function getMonthData(ym) {
-  const [y, m] = ym.split('-');
-  const monthName = `${MONTHS[parseInt(m, 10) - 1]} ${y}`;
-  const month = db.sales.filter(s => (s.date || '').startsWith(ym));
-  const total = month.reduce((a, s) => a + s.amount, 0);
-  const delivered = month.filter(s => s.delivered).length;
-  const pending = month.length - delivered;
-  const missing = month.filter(s => s.unknown).length;
+  const topItems = Object.entries(itemCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  document.getElementById('bestItems').innerHTML = topItems.length
+    ? topItems.map(([k, v], i) => `<div class="sale-row"><span>${i + 1}. ${esc(cap(k))}</span><span class="muted">${v} sale${v === 1 ? '' : 's'}</span></div>`).join('')
+    : '<div class="muted">Add items to your sales to see this.</div>';
+
+  const topClients = Object.values(clients).sort((a, b) => b.total - a.total).slice(0, 8);
+  document.getElementById('topClients').innerHTML = topClients.length
+    ? topClients.map((c, i) => `<div class="sale-row"><span>${i + 1}. ${esc(c.name)}</span><span><span class="amount">${money(c.total)}</span> <span class="muted">· ${c.count}x</span></span></div>`).join('')
+    : '<div class="muted">Add client names to your sales to see this.</div>';
+}
+
+/* ---------- Currency and salary ---------- */
+document.getElementById('saveSettingsBtn').onclick = () => {
+  const cur = document.getElementById('setCurrency').value.trim();
+  const tgt = parseFloat(document.getElementById('setTarget').value);
+  if (cur) db.currency = cur;
+  if (!isNaN(tgt) && tgt >= 0) db.target = tgt;
+  save(); render();
+  alert('Saved ✓');
+};
+
+/* ---------- Backup and restore ---------- */
+document.getElementById('backupBtn').onclick = () => {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `sales-backup-${ymd(new Date())}.json`;
+  a.click();
+};
+document.getElementById('restoreFile').onchange = e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(reader.result); } catch (err) { data = null; }
+    if (!data || !Array.isArray(data.sales)) { alert('That file is not a valid sales backup.'); return; }
+    if (!confirm(`Restore ${data.sales.length} sale(s)? This replaces the sales on this phone.`)) return;
+    db = { sales: data.sales, currency: data.currency || '£', target: data.target || 10500 };
+    editId = null;
+    save(); render();
+    alert(`Restored ${data.sales.length} sale(s) ✓`);
+  };
+  reader.readAsText(file);
+};
+
+/* ---------- Export CSV ---------- */
+document.getElementById('exportBtn').onclick = () => {
+  const head = ['Date','Time','Client','Contact','Destination','Items','Forgot/Extras','Payment method','Details missing','Amount','Delivered'];
+  const rows = db.sales.map(s => [s.date, s.time, s.client, s.contact, s.dest, s.items, s.forgot, s.method, s.unknown ? 'Yes' : 'No', s.amount, s.delivered ? 'Yes' : 'No']);
+  const csv = [head, ...rows].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = `sales-${ymd(new Date())}.csv`;
+  a.click();
+};
+
+/* ---------- Summary period ---------- */
+function summaryRange() {
+  if (document.getElementById('sumPeriod').value === 'week') {
+    const v = document.getElementById('sumDay').value || ymd(new Date());
+    const [y, m, d] = v.split('-').map(Number);
+    const dow = (new Date(y, m - 1, d).getDay() + 6) % 7;
+    const mon = new Date(y, m - 1, d - dow);
+    const sun = new Date(y, m - 1, d - dow + 6);
+    return { type: 'week', from: ymd(mon), to: ymd(sun), label: `Week ${shortDate(mon)} - ${shortDate(sun)} ${sun.getFullYear()}` };
+  }
+  const v = document.getElementById('sumMonth').value || ymd(new Date()).slice(0, 7);
+  const [y, m] = v.split('-').map(Number);
+  const last = new Date(y, m, 0).getDate();
+  return { type: 'month', from: `${y}-${pad(m)}-01`, to: `${y}-${pad(m)}-${pad(last)}`, label: `${MONTHS[m - 1]} ${y}` };
+}
+
+function getPeriodData(r) {
+  const list = db.sales.filter(s => inRange(s, r));
+  const total = list.reduce((a, s) => a + s.amount, 0);
+  const delivered = list.filter(s => s.delivered).length;
+  const missing = list.filter(s => s.unknown).length;
   const methods = {};
-  month.forEach(s => {
+  list.forEach(s => {
     const k = s.method || 'Not recorded';
     methods[k] = (methods[k] || 0) + s.amount;
   });
   const left = db.target - total;
   const pct = db.target > 0 ? Math.min(100, (total / db.target) * 100) : 0;
-  const sorted = [...month].sort((a, b) => ((a.date || '') + (a.time || '')).localeCompare((b.date || '') + (b.time || '')));
-  return { monthName, month, total, delivered, pending, missing, methods, left, pct, sorted };
+  const sorted = [...list].sort((a, b) => ((a.date || '') + (a.time || '')).localeCompare((b.date || '') + (b.time || '')));
+  return { label: r.label, type: r.type, list, total, delivered, pending: list.length - delivered, missing, methods, left, pct, sorted };
 }
 
 /* ---------- Text version ---------- */
-function buildSummary(ym) {
-  const d = getMonthData(ym);
+function buildSummary(r) {
+  const d = getPeriodData(r);
   const methodLines = Object.keys(d.methods).length
     ? Object.entries(d.methods).map(([k, v]) => `${k}: ${money(v)}`).join('\n')
-    : 'No sales this month';
-  const salaryLine = d.left > 0
-    ? `Still needed to cover salary: ${money(d.left)}`
-    : `Balance after salary: ${money(-d.left)}`;
+    : 'No sales in this period';
   const saleLines = d.sorted.length
     ? d.sorted.map(s => {
         const dt = s.date ? s.date.slice(8, 10) + '/' + s.date.slice(5, 7) : '';
@@ -505,26 +739,34 @@ function buildSummary(ym) {
         return `${dt}, ${s.client || 'Unknown client'}, ${money(s.amount)}, ${status}`;
       }).join('\n')
     : 'None';
+  const count = d.list.length;
+  const bottom = d.type === 'month'
+    ? [
+        `Salary due (monthly): ${money(db.target)}`,
+        d.left > 0 ? `Still needed to cover salary: ${money(d.left)}` : `Balance after salary: ${money(-d.left)}`
+      ]
+    : [
+        `Average per sale: ${money(count ? d.total / count : 0)}`
+      ];
   return [
     BUSINESS_LINE,
-    `Sales summary for ${d.monthName}`,
+    `Sales summary for ${d.label}`,
     '',
-    `Total sales: ${money(d.total)} (${d.month.length} sale${d.month.length === 1 ? '' : 's'})`,
+    `Total sales: ${money(d.total)} (${count} sale${count === 1 ? '' : 's'})`,
     `Delivered: ${d.delivered}  |  Still to deliver: ${d.pending}`,
     `Details still missing: ${d.missing}`,
     '',
     'By payment method:',
     methodLines,
     '',
-    `Salary due (monthly): ${money(db.target)}`,
-    salaryLine,
+    ...bottom,
     '',
     'Sales list:',
     saleLines
   ].join('\n');
 }
 function renderSummary() {
-  document.getElementById('summaryText').textContent = buildSummary(summaryMonth());
+  document.getElementById('summaryText').textContent = buildSummary(summaryRange());
 }
 
 /* ---------- Summary picture (drawn on canvas) ---------- */
@@ -546,8 +788,8 @@ function trunc(ctx, s, maxW) {
   return s + '…';
 }
 
-function drawSummaryImage(ym) {
-  const d = getMonthData(ym);
+function drawSummaryImage(r) {
+  const d = getPeriodData(r);
   const shown = d.sorted.slice(0, 12);
   const extra = d.sorted.length - shown.length;
   const W = 1080;
@@ -560,7 +802,6 @@ function drawSummaryImage(ym) {
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
 
-  // Background
   const bg = ctx.createLinearGradient(0, 0, W, H);
   bg.addColorStop(0, '#0f0c29');
   bg.addColorStop(0.5, '#302b63');
@@ -582,24 +823,27 @@ function drawSummaryImage(ym) {
   text('BILLY', 80, 110, '700 34px', '#a5a0c8');
   text('ZetuHomeFinds', 80, 200, '800 96px', '#f5f3ff');
   text('TikTok Sales', 80, 268, '600 48px', '#ec4899');
-  text(d.monthName, W - 80, 268, '600 42px', '#a5a0c8', 'right');
+  text(d.label, W - 80, 268, '600 40px', '#a5a0c8', 'right');
   ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(80, 310, W - 160, 2);
 
   // Total card
   card(60, 350, W - 120, 290);
   text('TOTAL SALES', 100, 420, '700 30px', '#a5a0c8');
   text(money(d.total), 100, 540, '800 128px', '#34d399');
-  text(`${d.month.length} sale${d.month.length === 1 ? '' : 's'} · ${d.delivered} delivered`, 100, 598, '500 36px', '#a5a0c8');
+  text(`${d.list.length} sale${d.list.length === 1 ? '' : 's'} · ${d.delivered} delivered`, 100, 598, '500 36px', '#a5a0c8');
 
   // Stat boxes
   const bw = (W - 140) / 2, bh = 160;
+  const fourth = d.type === 'month'
+    ? (d.left > 0
+        ? { label: 'STILL TO COVER SALARY', value: money(d.left), color: '#f5f3ff' }
+        : { label: 'LEFT AFTER SALARY', value: money(-d.left), color: '#34d399' })
+    : { label: 'AVERAGE PER SALE', value: money(d.list.length ? d.total / d.list.length : 0), color: '#f5f3ff' };
   const stats = [
     { label: 'DELIVERED', value: String(d.delivered), color: '#34d399' },
     { label: 'STILL TO DELIVER', value: String(d.pending), color: '#fbbf24' },
     { label: 'DETAILS MISSING', value: String(d.missing), color: '#f87171' },
-    d.left > 0
-      ? { label: 'STILL TO COVER SALARY', value: money(d.left), color: '#f5f3ff' }
-      : { label: 'LEFT AFTER SALARY', value: money(-d.left), color: '#34d399' }
+    fourth
   ];
   stats.forEach((st, i) => {
     const x = 60 + (i % 2) * (bw + 20);
@@ -620,25 +864,30 @@ function drawSummaryImage(ym) {
       text(money(v), W - 100, y, '700 38px', '#34d399', 'right');
     });
   } else {
-    text('No sales this month', 100, 1150, '500 36px', '#a5a0c8');
+    text('No sales in this period', 100, 1150, '500 36px', '#a5a0c8');
   }
 
-  // Salary progress
+  // Salary block (monthly only)
   card(60, 1380, W - 120, 180);
-  text('MONTHLY SALARY', 100, 1430, '700 30px', '#a5a0c8');
-  text(`${money(db.target)} paid monthly · ${d.pct.toFixed(0)}% covered`, 100, 1490, '600 38px', '#f5f3ff');
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  rr(ctx, 100, 1510, W - 200, 22, 11); ctx.fill();
-  const pg = ctx.createLinearGradient(100, 0, W - 100, 0);
-  pg.addColorStop(0, '#a855f7'); pg.addColorStop(1, '#ec4899');
-  ctx.fillStyle = pg;
-  rr(ctx, 100, 1510, Math.max(22, (W - 200) * d.pct / 100), 22, 11); ctx.fill();
+  if (d.type === 'month') {
+    text('MONTHLY SALARY', 100, 1430, '700 30px', '#a5a0c8');
+    text(`${money(db.target)} paid monthly · ${d.pct.toFixed(0)}% covered`, 100, 1490, '600 38px', '#f5f3ff');
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    rr(ctx, 100, 1510, W - 200, 22, 11); ctx.fill();
+    const pg = ctx.createLinearGradient(100, 0, W - 100, 0);
+    pg.addColorStop(0, '#a855f7'); pg.addColorStop(1, '#ec4899');
+    ctx.fillStyle = pg;
+    rr(ctx, 100, 1510, Math.max(22, (W - 200) * d.pct / 100), 22, 11); ctx.fill();
+  } else {
+    text('SALARY', 100, 1430, '700 30px', '#a5a0c8');
+    text(`${money(db.target)} is paid monthly, shown in the monthly summary`, 100, 1490, '500 34px', '#f5f3ff');
+  }
 
   // Sales list
   card(60, listY, W - 120, listH);
-  text('SALES THIS MONTH', 100, listY + 56, '700 30px', '#a5a0c8');
+  text('SALES IN THIS PERIOD', 100, listY + 56, '700 30px', '#a5a0c8');
   if (!shown.length) {
-    text('No sales this month', 100, listY + 130, '500 36px', '#a5a0c8');
+    text('No sales in this period', 100, listY + 130, '500 36px', '#a5a0c8');
   } else {
     const y0 = listY + 100;
     shown.forEach((s, i) => {
@@ -657,15 +906,12 @@ function drawSummaryImage(ym) {
     }
   }
 
-  // Footer
   text(`Generated ${new Date().toLocaleDateString()}`, W / 2, H - 50, '500 26px', '#a5a0c8', 'center');
-
   return c;
 }
 
 function makeSummaryPicture() {
-  const ym = summaryMonth();
-  const canvas = drawSummaryImage(ym);
+  const canvas = drawSummaryImage(summaryRange());
   canvas.toBlob(blob => {
     imgBlob = blob;
     const img = document.getElementById('sumImg');
@@ -676,11 +922,15 @@ function makeSummaryPicture() {
   }, 'image/png');
 }
 
+function fileName() {
+  const r = summaryRange();
+  return `sales-summary-${r.from}-to-${r.to}.png`;
+}
 function downloadPicture() {
   if (!imgBlob) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(imgBlob);
-  a.download = `sales-summary-${summaryMonth()}.png`;
+  a.download = fileName();
   a.click();
 }
 
@@ -688,7 +938,7 @@ document.getElementById('makeImgBtn').onclick = makeSummaryPicture;
 document.getElementById('saveImgBtn').onclick = downloadPicture;
 document.getElementById('shareImgBtn').onclick = async () => {
   if (!imgBlob) return;
-  const file = new File([imgBlob], `sales-summary-${summaryMonth()}.png`, { type: 'image/png' });
+  const file = new File([imgBlob], fileName(), { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: 'Sales summary' }); }
     catch (e) { /* cancelled */ }
@@ -698,16 +948,24 @@ document.getElementById('shareImgBtn').onclick = async () => {
   }
 };
 
-document.getElementById('sumMonth').onchange = () => {
+function resetPicture() {
   imgBlob = null;
   document.getElementById('sumImg').style.display = 'none';
   document.getElementById('imgBtns').style.display = 'none';
   renderSummary();
+}
+document.getElementById('sumPeriod').onchange = () => {
+  const week = document.getElementById('sumPeriod').value === 'week';
+  document.getElementById('monthPick').style.display = week ? 'none' : 'block';
+  document.getElementById('weekPick').style.display = week ? 'block' : 'none';
+  resetPicture();
 };
+document.getElementById('sumMonth').onchange = resetPicture;
+document.getElementById('sumDay').onchange = resetPicture;
 
 /* ---------- Text sharing ---------- */
 document.getElementById('shareTxtBtn').onclick = async () => {
-  const text = buildSummary(summaryMonth());
+  const text = buildSummary(summaryRange());
   if (navigator.share) {
     try { await navigator.share({ title: 'Sales summary', text }); }
     catch (e) { /* cancelled */ }
@@ -716,9 +974,9 @@ document.getElementById('shareTxtBtn').onclick = async () => {
   }
 };
 document.getElementById('waBtn').onclick = () => {
-  window.open('https://wa.me/?text=' + encodeURIComponent(buildSummary(summaryMonth())), '_blank');
+  window.open('https://wa.me/?text=' + encodeURIComponent(buildSummary(summaryRange())), '_blank');
 };
-document.getElementById('copyBtn').onclick = () => copyToClipboard(buildSummary(summaryMonth()));
+document.getElementById('copyBtn').onclick = () => copyToClipboard(buildSummary(summaryRange()));
 
 function copyToClipboard(text) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -729,26 +987,6 @@ function copyToClipboard(text) {
     alert('Select the text in the box and copy it.');
   }
 }
-
-/* ---------- Export ---------- */
-document.getElementById('exportBtn').onclick = () => {
-  const head = ['Date','Time','Client','Contact','Destination','Items','Forgot/Extras','Payment method','Details missing','Amount','Delivered'];
-  const rows = db.sales.map(s => [s.date, s.time, s.client, s.contact, s.dest, s.items, s.forgot, s.method, s.unknown ? 'Yes' : 'No', s.amount, s.delivered ? 'Yes' : 'No']);
-  const csv = [head, ...rows].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  a.download = `sales-${ymd(new Date())}.csv`;
-  a.click();
-};
-
-/* ---------- Settings ---------- */
-document.getElementById('settingsBtn').onclick = () => {
-  const cur = prompt('Currency symbol:', db.currency);
-  if (cur !== null && cur.trim()) db.currency = cur.trim();
-  const tgt = prompt('Monthly salary (paid after sales):', db.target);
-  if (tgt !== null && !isNaN(parseFloat(tgt))) db.target = parseFloat(tgt);
-  save(); render();
-};
 
 /* ---------- Home screen icon + installable ---------- */
 function makeIcon(size) {
@@ -784,6 +1022,7 @@ function makeIcon(size) {
 })();
 
 document.getElementById('sumMonth').value = ymd(new Date()).slice(0, 7);
+document.getElementById('sumDay').value = ymd(new Date());
 resetForm();
 render();
 </script>
